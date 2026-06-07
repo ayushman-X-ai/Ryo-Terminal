@@ -1,6 +1,6 @@
 {
   "name": "@ryo/cli",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "RYO Terminal — local-first AI coding assistant",
   "type": "module",
   "bin": {

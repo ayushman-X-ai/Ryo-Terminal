@@ -1,6 +1,6 @@
 {
   "name": "ryo-terminal",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "Local-first AI coding assistant. Works with Ollama offline or cloud providers.",
   "type": "module",
   "private": true,
