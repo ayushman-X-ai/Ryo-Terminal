@@ -44,7 +44,7 @@ RYO Terminal is a terminal-native AI coding companion that works fully offline w
 
 **Option 1 — npm (recommended):**
 ```bash
-npm install -g @ryo/cli
+npm install -g @ryo_cli/cli
 ryo
 ```
 

@@ -3,7 +3,7 @@
 **RYO Terminal** — local-first AI coding assistant.
 
 ```bash
-npm install -g @ryo/cli
+npm install -g @ryo_cli/cli
 ryo
 ```
 
@@ -12,7 +12,7 @@ Works fully offline with Ollama, or connect to cloud providers (Anthropic, OpenA
 ### Quick start
 
 ```bash
-npm install -g @ryo/cli
+npm install -g @ryo_cli/cli
 ryo
 ```
 

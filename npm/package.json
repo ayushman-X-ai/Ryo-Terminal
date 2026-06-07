@@ -1,10 +1,10 @@
 {
-  "name": "@ryo/cli",
+  "name": "@ryo_cli/cli",
   "version": "1.0.0",
   "description": "RYO Terminal — local-first AI coding assistant",
   "type": "module",
   "bin": {
-    "ryo": "./bin/ryo.js"
+    "ryo": "bin/ryo.js"
   },
   "scripts": {
     "postinstall": "node ./src/install.js"
