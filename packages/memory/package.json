@@ -1,0 +1,18 @@
+{
+  "name": "@ryo/memory",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@lancedb/lancedb": "^0.16.0",
+    "@ryo/config": "workspace:*"
+  }
+}

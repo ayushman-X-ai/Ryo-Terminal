@@ -1,0 +1,33 @@
+{
+  "name": "@ryo/cli",
+  "version": "2.0.0",
+  "description": "RYO Terminal — local-first AI coding assistant",
+  "type": "module",
+  "bin": {
+    "ryo": "./bin/ryo.js"
+  },
+  "scripts": {
+    "postinstall": "node ./src/install.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayushman-X-ai/Ryo-Terminal.git"
+  },
+  "keywords": [
+    "ai",
+    "coding",
+    "terminal",
+    "cli",
+    "ollama",
+    "local-first"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md"
+  ]
+}

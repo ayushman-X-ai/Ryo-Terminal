@@ -1,0 +1,19 @@
+{
+  "name": "@ryo/config",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./store": "./src/store.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@ryo/providers": "workspace:*",
+    "zod": "^4.3.6"
+  }
+}

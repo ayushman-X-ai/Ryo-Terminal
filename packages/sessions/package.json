@@ -1,0 +1,18 @@
+{
+  "name": "@ryo/sessions",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@ryo/config": "workspace:*",
+    "drizzle-orm": "^0.43.1"
+  }
+}

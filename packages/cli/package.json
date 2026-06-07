@@ -1,0 +1,39 @@
+{
+  "name": "@ryo/cli",
+  "module": "src/index.tsx",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "ryo": "./bin/ryo"
+  },
+  "scripts": {
+    "dev": "bun run --watch src/index.tsx",
+    "build": "bun build src/index.tsx --outdir ../dist --target bun"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/react": "^19.2.14"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.68",
+    "@ai-sdk/openai": "^3.0.52",
+    "@ai-sdk/react": "^3.0.186",
+    "@ryo/shared": "workspace:*",
+    "@ryo/config": "workspace:*",
+    "@ryo/memory": "workspace:*",
+    "@ryo/providers": "workspace:*",
+    "@ryo/sessions": "workspace:*",
+    "@opentui/core": "^0.1.97",
+    "@opentui/react": "^0.1.97",
+    "ai": "^6.0.184",
+    "date-fns": "^4.1.0",
+    "opentui-spinner": "^0.0.6",
+    "pretty-ms": "^9.3.0",
+    "react": "^19.2.4",
+    "react-router": "^7.14.0",
+    "zod": "^4.3.6"
+  }
+}

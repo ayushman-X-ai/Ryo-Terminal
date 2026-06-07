@@ -1,0 +1,151 @@
+# ── RYO Terminal — Release Pipeline ─────────────────────────────
+#
+# Triggered by pushing a SemVer tag (v*.*.*).
+# 1. Builds the binary for 5 platforms in parallel
+# 2. Generates SHA256 checksums (cross-platform)
+# 3. Creates a GitHub Release with all assets
+# 4. Publishes the @ryo/cli npm package from npm/
+#
+# Environment variables required (GitHub secrets):
+#   NPM_TOKEN  — npm automation token for @ryo/cli publishing
+#
+# Usage:
+#   git tag v2.1.0
+#   git push origin v2.1.0
+# ─────────────────────────────────────────────────────────────────
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+
+  # ── Job 1: Build matrix ────────────────────────────────────
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            binary-name: ryo
+          - os: ubuntu-24.04-arm
+            target: linux-aarch64
+            binary-name: ryo
+          - os: macos-latest
+            target: macos-x86_64
+            binary-name: ryo
+          - os: macos-latest-xlarge
+            target: macos-aarch64
+            binary-name: ryo
+          - os: windows-latest
+            target: windows-x86_64
+            binary-name: ryo.exe
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build binary
+        run: bun run build:binary
+
+      - name: Rename binary for release
+        shell: bash
+        run: |
+          ASSET="ryo-${{ matrix.target }}"
+          mv ${{ matrix.binary-name }} "$ASSET"
+          echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+
+      - name: Generate SHA256 checksum
+        shell: bash
+        run: |
+          shasum -a 256 "${{ env.ASSET }}" > "${{ env.ASSET }}.sha256"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sha256
+
+  # ── Job 2: Create GitHub Release ────────────────────────────
+  create-release:
+    name: Create Release
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+
+      - name: Prepare release assets
+        shell: bash
+        run: |
+          mkdir release-assets
+
+          # Rename Windows binary back to ryo.exe
+          if [ -f windows-x86_64/ryo-windows-x86_64 ]; then
+            mv windows-x86_64/ryo-windows-x86_64 windows-x86_64/ryo.exe
+            mv windows-x86_64/ryo-windows-x86_64.sha256 windows-x86_64/ryo.exe.sha256
+          fi
+
+          # Collect all binaries and checksums
+          for dir in */; do
+            cp "${dir}"ryo* release-assets/ 2>/dev/null || true
+          done
+
+          # Generate aggregate SHA256SUMS file (cross-platform format)
+          cat release-assets/*.sha256 | sort > SHA256SUMS
+          cp SHA256SUMS release-assets/
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+  # ── Job 3: Publish to npm ───────────────────────────────────
+  publish-npm:
+    name: Publish npm Package
+    needs: create-release
+    environment: npm-publish
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Set version from tag
+        working-directory: npm
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          npm version "$TAG" --allow-same-version --no-git-tag-version
+
+      - name: Publish to npm
+        working-directory: npm
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

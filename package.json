@@ -1,0 +1,15 @@
+{
+  "name": "ryo-terminal",
+  "version": "2.0.0",
+  "description": "Local-first AI coding assistant. Works with Ollama offline or cloud providers.",
+  "type": "module",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "dev": "bun run --watch packages/cli/src/index.tsx",
+    "build": "bun build packages/cli/src/index.tsx --outdir dist --target bun",
+    "build:binary": "bun build packages/cli/src/index.tsx --compile --outfile ryo --define.RYO_VERSION=\"$(node -p \"require('./package.json').version\")\"",
+    "test": "bun test",
+    "test:watch": "bun test --watch"
+  }
+}
