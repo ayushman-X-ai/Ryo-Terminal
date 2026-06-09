@@ -6,7 +6,7 @@ import type { ModelProvider, ProviderConfig, StreamChunk, StreamParams, Generate
 import { iterateStream } from "./stream-utils";
 
 const DEFAULT_CONFIG: ProviderConfig = {
-  model: "qwen3-coder",
+  model: "",
   baseUrl: "http://localhost:11434",
   enabled: true,
 };
@@ -112,7 +112,7 @@ export class OllamaProvider implements ModelProvider {
 
   /**
    * List models currently available in the local Ollama instance.
-   * Returns model names (e.g. "qwen3-coder:latest").
+   * Returns model names (e.g. "qwen2.5-coder:7b").
    */
   async listModels(): Promise<string[]> {
     try {

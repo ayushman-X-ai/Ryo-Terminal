@@ -2,21 +2,19 @@ import { useCallback } from "react";
 import { useDialog } from "../../providers/dialog";
 import { DialogSearchList } from "../dialog-search-list";
 
-import type { SupportedChatModelId } from "@ryo/shared";
-
 type ModelsDialogContentProps = {
-  models: SupportedChatModelId[];
-  onSelectModel: (modelId: SupportedChatModelId) => void;
+  models: string[];
+  onSelectModel: (modelId: string) => void;
 };
 
-export const ModelsDialogContent = ({ 
-  models, 
-  onSelectModel 
+export const ModelsDialogContent = ({
+  models,
+  onSelectModel,
 }: ModelsDialogContentProps) => {
   const dialog = useDialog();
 
   const handleSelect = useCallback(
-    (modelId: SupportedChatModelId) => {
+    (modelId: string) => {
       onSelectModel(modelId);
       dialog.close();
     },

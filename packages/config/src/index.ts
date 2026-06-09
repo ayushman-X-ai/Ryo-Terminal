@@ -158,6 +158,59 @@ export class ConfigManager {
   }
 
   /**
+   * Detect available models from the local Ollama provider and update
+   * the config with the first available model. Does nothing if:
+   * - Ollama is not the default provider
+   * - A model is already configured
+   * - Ollama is not running or has no models
+   *
+   * Call this at startup to auto-configure the local model.
+   */
+  async detectLocalModels(): Promise<void> {
+    if (this.config.defaultProvider !== "ollama") return;
+    // If a model is already configured and appears to be a real local model
+    // (not a stale hardcoded reference), skip detection.
+    const configModel = this.config.providers.ollama.model;
+    if (configModel) {
+      // The model is non-empty — check if it actually exists locally
+      // before trusting it. This catches stale hardcoded models like
+      // "qwen3-coder" that don't exist on the user's system.
+      try {
+        const ollama = providerRegistry.get("ollama");
+        if (ollama) {
+          const models = await ollama.listModels();
+          if (models.includes(configModel)) {
+            return; // Configured model exists locally — keep it
+          }
+        }
+      } catch {
+        return; // Can't verify — leave the existing config alone
+      }
+    }
+
+    try {
+      const ollama = providerRegistry.get("ollama");
+      if (!ollama) return;
+
+      // Try getStatus first (faster, checks if running)
+      const status = await (ollama as any).getStatus().catch(() => null);
+      if (!status?.running) return;
+
+      const models = await ollama.listModels();
+      if (models.length === 0) return;
+
+      // Use the first available model
+      const firstModel = models[0]!;
+      this.config.defaultModel = firstModel;
+      this.config.providers.ollama.model = firstModel;
+      this.persist();
+      this.syncProviders();
+    } catch {
+      // Silently fail — the user can configure manually via /providers
+    }
+  }
+
+  /**
    * Sync the provider registry with the current config.
    * Called after every config change so providers are always up to date.
    */

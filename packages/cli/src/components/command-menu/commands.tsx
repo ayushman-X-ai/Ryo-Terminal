@@ -1,4 +1,4 @@
-import { SUPPORTED_CHAT_MODELS } from "@ryo/shared";
+import { providerRegistry } from "@ryo/providers";
 import { indexProject, clearMemory } from "@ryo/memory";
 import { 
   AgentsDialogContent,
@@ -34,12 +34,20 @@ export const COMMANDS: Command[] = [
     name: "models",
     description: "Select AI model for generation",
     value: "/models",
-    action: (ctx) => {
+    action: async (ctx) => {
+      // Dynamically load models from the active provider
+      const active = providerRegistry.getActive();
+      let models: string[] = [];
+      try {
+        models = await active.listModels();
+      } catch {
+        models = [active.config.model];
+      }
       ctx.dialog.open({
-        title: "Select Model",
+        title: `Select Model (${active.name})`,
         children: (
           <ModelsDialogContent
-            models={SUPPORTED_CHAT_MODELS.map((model) => model.id)}
+            models={models}
             onSelectModel={ctx.setModel}
           />
         ),

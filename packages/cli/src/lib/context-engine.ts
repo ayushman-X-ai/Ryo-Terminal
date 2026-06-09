@@ -92,8 +92,23 @@ async function canSearchMemory(): Promise<boolean> {
 }
 
 /**
+ * Promise-based timeout helper.
+ * If the given promise does not settle within `ms`, rejects with a TimeoutError.
+ */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms),
+    ),
+  ]);
+}
+
+/**
  * Search the memory store for code related to the user's message.
- * Returns an empty array if memory is unavailable or nothing is found.
+ * Returns an empty array if memory is unavailable, nothing is found,
+ * or the operation times out (5s). This ensures memory search never
+ * blocks the AI response.
  */
 async function gatherMemoryResults(
   userMessage: string,
@@ -102,9 +117,12 @@ async function gatherMemoryResults(
   try {
     if (!(await canSearchMemory())) return [];
 
-    const results = await searchMemory(userMessage, PROJECT_ROOT, {
-      limit: maxResults,
-    });
+    const results = await withTimeout(
+      searchMemory(userMessage, PROJECT_ROOT, {
+        limit: maxResults,
+      }),
+      5_000,
+    );
 
     return results.map((r) => ({
       text: r.text,

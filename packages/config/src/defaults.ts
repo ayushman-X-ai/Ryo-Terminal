@@ -7,12 +7,12 @@ export const DEFAULT_CONFIG: RyoConfig = {
   version: 1,
   theme: "Nightfox",
   defaultProvider: "ollama",
-  defaultModel: "qwen3-coder",
+  defaultModel: "",
   defaultMode: "BUILD",
   providers: {
     ollama: {
       enabled: true,
-      model: "qwen3-coder",
+      model: "",
       endpoint: "http://localhost:11434",
     },
     openai: {

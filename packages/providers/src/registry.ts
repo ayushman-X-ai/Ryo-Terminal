@@ -18,7 +18,6 @@ export class ProviderRegistry {
     // Register with default configurations
     this.register(
       new OllamaProvider({
-        model: "qwen3-coder",
         baseUrl: "http://localhost:11434",
         enabled: true,
       }),

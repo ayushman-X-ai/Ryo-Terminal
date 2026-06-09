@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import { TextAttributes, type InputRenderable } from "@opentui/core";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { TextAttributes, type InputRenderable, type ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
 import { providerRegistry } from "@ryo/providers";
 import { configManager } from "@ryo/config";
@@ -8,12 +8,15 @@ import { useKeyboardLayer } from "../../providers/keyboard-layer";
 import { useTheme } from "../../providers/theme";
 import { usePromptConfig } from "../../providers/prompt-config";
 
+const MAX_VISIBLE_MODELS = 8;
+
+// ── Provider info type ───────────────────────────────────────────
+
 type ProviderInfo = {
   id: string;
   name: string;
   active: boolean;
   configured: boolean;
-  statusText: string;
   model: string;
 };
 
@@ -21,10 +24,11 @@ type ProviderInfo = {
 
 type ProviderListViewProps = {
   providers: ProviderInfo[];
-  onSelect: (id: string) => void;
+  onConfigure: (id: string) => void;
+  onActivate: (id: string) => void;
 };
 
-function ProviderListView({ providers, onSelect }: ProviderListViewProps) {
+function ProviderListView({ providers, onConfigure, onActivate }: ProviderListViewProps) {
   const { colors } = useTheme();
 
   return (
@@ -37,26 +41,28 @@ function ProviderListView({ providers, onSelect }: ProviderListViewProps) {
           alignItems="center"
           gap={1}
         >
-          {/* Active indicator */}
-          <text selectable={false} fg={p.active ? colors.primary : "gray"}>
+          {/* Active indicator & click to activate */}
+          <text
+            selectable={false}
+            fg={p.active ? colors.primary : "gray"}
+            onMouseDown={() => onActivate(p.id)}
+          >
             {p.active ? "\u25C9" : "\u25CB"}
           </text>
 
           {/* Provider name */}
-          <text selectable={false} fg={p.active ? "white" : "gray"}>
+          <text
+            selectable={false}
+            fg={p.active ? "white" : "gray"}
+            onMouseDown={() => onActivate(p.id)}
+          >
             {p.name}
           </text>
 
           {/* Status badge */}
           <text
             selectable={false}
-            fg={
-              p.configured
-                ? p.active
-                  ? colors.success
-                  : colors.dimSeparator
-                : colors.error
-            }
+            fg={p.configured ? (p.active ? colors.success : colors.dimSeparator) : colors.error}
             attributes={TextAttributes.DIM}
           >
             {p.configured ? "configured" : "not configured"}
@@ -67,18 +73,158 @@ function ProviderListView({ providers, onSelect }: ProviderListViewProps) {
             {p.model}
           </text>
 
-          {/* Configure button */}
+          {/* Configure link */}
           <box flexGrow={1} alignItems="flex-end">
             <text
               selectable={false}
               fg={colors.info}
-              onMouseDown={() => onSelect(p.id)}
+              onMouseDown={() => onConfigure(p.id)}
             >
               configure
             </text>
           </box>
         </box>
       ))}
+    </box>
+  );
+}
+
+// ── Model Picker ──────────────────────────────────────────────────
+
+type ModelPickerProps = {
+  models: string[];
+  selectedModel: string;
+  onSelectModel: (model: string) => void;
+};
+
+function ModelPicker({ models, selectedModel, onSelectModel }: ModelPickerProps) {
+  const { colors } = useTheme();
+  const [searchValue, setSearchValue] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const inputRef = useRef<InputRenderable>(null);
+  const scrollRef = useRef<ScrollBoxRenderable>(null);
+  const { isTopLayer } = useKeyboardLayer();
+
+  // Initialize selected index to match the currently selected model
+  useEffect(() => {
+    const idx = models.findIndex((m) => m === selectedModel);
+    setSelectedIndex(idx >= 0 ? idx : 0);
+  }, [models, selectedModel]);
+
+  const filtered = useMemo(() => {
+    if (!searchValue) return models;
+    const q = searchValue.toLowerCase();
+    return models.filter((m) => m.toLowerCase().includes(q));
+  }, [models, searchValue]);
+
+  const visibleHeight = Math.min(filtered.length, MAX_VISIBLE_MODELS);
+
+  const handleContentChange = useCallback(() => {
+    const text = inputRef.current?.value ?? "";
+    setSearchValue(text);
+    setSelectedIndex(0);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo(0);
+    }
+  }, []);
+
+  useKeyboard((key) => {
+    if (!isTopLayer("dialog")) return;
+
+    if (key.name === "return" || key.name === "enter") {
+      const item = filtered[selectedIndex];
+      if (item) {
+        onSelectModel(item);
+      }
+    } else if (key.name === "up") {
+      setSelectedIndex((i) => {
+        const newIndex = Math.max(0, i - 1);
+        const sb = scrollRef.current;
+        if (sb && newIndex < sb.scrollTop) {
+          sb.scrollTo(newIndex);
+        }
+        return newIndex;
+      });
+    } else if (key.name === "down") {
+      setSelectedIndex((i) => {
+        const newIndex = Math.min(filtered.length - 1, i + 1);
+        const sb = scrollRef.current;
+        if (sb) {
+          const vh = sb.viewport.height;
+          const visibleEnd = sb.scrollTop + vh - 1;
+          if (newIndex > visibleEnd) {
+            sb.scrollTo(newIndex - vh + 1);
+          }
+        }
+        return newIndex;
+      });
+    }
+  });
+
+  return (
+    <box flexDirection="column" gap={0}>
+      <text attributes={TextAttributes.DIM}>Model</text>
+      <box flexDirection="row" gap={1} alignItems="center" paddingBottom={0.5}>
+        <text attributes={TextAttributes.DIM} fg={colors.dimSeparator} selectable={false}>
+          ⌕
+        </text>
+        <input
+          ref={inputRef}
+          placeholder={`${models.length} models available...`}
+          onContentChange={handleContentChange}
+        />
+      </box>
+
+      {filtered.length === 0 ? (
+        <box paddingX={1} paddingY={0.3}>
+          <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>
+            No matching models
+          </text>
+        </box>
+      ) : (
+        <scrollbox ref={scrollRef} height={visibleHeight}>
+          {filtered.map((model, i) => {
+            const isSelected = i === selectedIndex;
+            const isActiveModel = model === selectedModel;
+
+            return (
+              <box
+                key={model}
+                flexDirection="row"
+                height={1}
+                overflow="hidden"
+                paddingX={1}
+                backgroundColor={isSelected ? colors.selection : undefined}
+                onMouseMove={() => setSelectedIndex(i)}
+                onMouseDown={() => onSelectModel(model)}
+              >
+                <box width={1} flexShrink={0}>
+                  {isSelected && (
+                    <text selectable={false} fg={colors.primary}>▸</text>
+                  )}
+                </box>
+                <text
+                  selectable={false}
+                  fg={isSelected ? "black" : isActiveModel ? colors.primary : "white"}
+                >
+                  {isActiveModel ? "● " : "  "}
+                  {model}
+                </text>
+              </box>
+            );
+          })}
+        </scrollbox>
+      )}
+    </box>
+  );
+}
+
+// ── Loading spinner ──────────────────────────────────────────────
+
+function LoadingIndicator() {
+  return (
+    <box paddingY={0.5}>
+      <text attributes={TextAttributes.DIM}>Scanning available models...</text>
     </box>
   );
 }
@@ -97,21 +243,67 @@ function ProviderDetailView({ providerId, onBack, onConfigured }: ProviderDetail
   const [apiKey, setApiKey] = useState(provider?.config.apiKey || "");
   const [model, setModel] = useState(provider?.config.model || "");
   const [baseUrl, setBaseUrl] = useState(provider?.config.baseUrl || "");
-  const apiKeyRef = useRef<InputRenderable>(null);
-  const modelRef = useRef<InputRenderable>(null);
-  const baseUrlRef = useRef<InputRenderable>(null);
   const [saving, setSaving] = useState(false);
 
+  // Model scanning state
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [scanning, setScanning] = useState(true);
+  const [scanError, setScanError] = useState<string | null>(null);
+
+  const apiKeyRef = useRef<InputRenderable>(null);
+  const baseUrlRef = useRef<InputRenderable>(null);
+
   const isOllama = providerId === "ollama";
+
+  // Scan models on mount
+  useEffect(() => {
+    let cancelled = false;
+    const scan = async () => {
+      setScanning(true);
+      setScanError(null);
+      try {
+        const provider = providerRegistry.get(providerId);
+        if (!provider) {
+          setAvailableModels([]);
+          setScanning(false);
+          return;
+        }
+        const models = await provider.listModels();
+        if (!cancelled) {
+          setAvailableModels(models);
+          setScanning(false);
+          // Auto-select the current model if it's in the list, or pick the first one
+          if (models.length > 0) {
+            const currentModel = provider.config.model;
+            if (currentModel && models.includes(currentModel)) {
+              setModel(currentModel);
+            } else {
+              setModel(models[0]!);
+            }
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setScanError(err instanceof Error ? err.message : "Failed to scan models");
+          setScanning(false);
+        }
+      }
+    };
+    void scan();
+    return () => { cancelled = true; };
+  }, [providerId]);
+
+  const handleModelSelect = useCallback((selected: string) => {
+    setModel(selected);
+  }, []);
 
   const handleSave = useCallback(() => {
     setSaving(true);
 
-    // Update config via configManager
     if (isOllama) {
       configManager.setProviderConfig("ollama", {
         endpoint: baseUrl || "http://localhost:11434",
-        model: model || "qwen3-coder",
+        model: model || "",
         enabled: true,
       } as any);
     } else {
@@ -127,7 +319,6 @@ function ProviderDetailView({ providerId, onBack, onConfigured }: ProviderDetail
     onConfigured();
   }, [providerId, apiKey, model, baseUrl, isOllama, provider, onConfigured]);
 
-  // Simulate auto-save: save when the user presses enter on the last field
   useKeyboard((key) => {
     if (key.name === "escape") {
       onBack();
@@ -151,7 +342,6 @@ function ProviderDetailView({ providerId, onBack, onConfigured }: ProviderDetail
       </box>
 
       {isOllama ? (
-        // Ollama only needs endpoint URL and model
         <>
           <text attributes={TextAttributes.DIM}>Endpoint URL</text>
           <input
@@ -163,19 +353,29 @@ function ProviderDetailView({ providerId, onBack, onConfigured }: ProviderDetail
             }}
           />
 
-          <text attributes={TextAttributes.DIM}>Model</text>
-          <input
-            ref={modelRef}
-            placeholder="qwen3-coder"
-            value={model}
-            onContentChange={() => {
-              setModel(modelRef.current?.value ?? "");
-            }}
-            onSubmit={handleSave}
-          />
+          {scanning ? (
+            <LoadingIndicator />
+          ) : scanError ? (
+            <box flexDirection="column" gap={0.5}>
+              <text fg={colors.error} attributes={TextAttributes.DIM}>
+                Could not scan models: {scanError}
+              </text>
+              <text attributes={TextAttributes.DIM}>Model</text>
+              <input
+                placeholder="model-name"
+                value={model}
+                onContentChange={() => {}}
+              />
+            </box>
+          ) : (
+            <ModelPicker
+              models={availableModels}
+              selectedModel={model}
+              onSelectModel={handleModelSelect}
+            />
+          )}
         </>
       ) : (
-        // BYOK providers need API key and model
         <>
           <text attributes={TextAttributes.DIM}>API Key</text>
           <input
@@ -187,21 +387,32 @@ function ProviderDetailView({ providerId, onBack, onConfigured }: ProviderDetail
             }}
           />
 
-          <text attributes={TextAttributes.DIM}>Model</text>
-          <input
-            ref={modelRef}
-            placeholder={provider?.config.model || "model-id"}
-            value={model}
-            onContentChange={() => {
-              setModel(modelRef.current?.value ?? "");
-            }}
-            onSubmit={handleSave}
-          />
+          {scanning ? (
+            <LoadingIndicator />
+          ) : scanError ? (
+            <box flexDirection="column" gap={0.5}>
+              <text fg={colors.error} attributes={TextAttributes.DIM}>
+                Could not scan models: {scanError}
+              </text>
+              <text attributes={TextAttributes.DIM}>Model</text>
+              <input
+                placeholder={provider?.config.model || "model-id"}
+                value={model}
+                onContentChange={() => {}}
+              />
+            </box>
+          ) : (
+            <ModelPicker
+              models={availableModels}
+              selectedModel={model}
+              onSelectModel={handleModelSelect}
+            />
+          )}
         </>
       )}
 
-      {/* Save button */}
-      <box flexDirection="row" justifyContent="flex-end" gap={1}>
+      {/* Action buttons */}
+      <box flexDirection="row" justifyContent="flex-end" gap={1} paddingTop={0.5}>
         <text
           selectable={false}
           attributes={TextAttributes.DIM}
@@ -231,6 +442,7 @@ export const ProvidersDialogContent = () => {
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
 
   // Collect provider info with status from each provider
+  // Computed on every render so the list stays in sync with the registry
   const providers: ProviderInfo[] = providerRegistry.getAll().map((p) => {
     const available = p.isAvailable();
     return {
@@ -238,15 +450,23 @@ export const ProvidersDialogContent = () => {
       name: p.name,
       active: providerRegistry.getActive().id === p.id,
       configured: available,
-      statusText: available ? "configured" : "not configured",
       model: p.config.model,
     };
   });
 
-  const handleSelectProvider = useCallback((id: string) => {
+  const handleConfigure = useCallback((id: string) => {
     setSelectedProviderId(id);
     setView("detail");
   }, []);
+
+  const handleActivate = useCallback((id: string) => {
+    const provider = providerRegistry.get(id);
+    if (provider) {
+      providerRegistry.setActive(id);
+      configManager.setDefaultProvider(id);
+      setModel(provider.config.model);
+    }
+  }, [setModel]);
 
   const handleBack = useCallback(() => {
     setView("list");
@@ -258,23 +478,21 @@ export const ProvidersDialogContent = () => {
     setSelectedProviderId(null);
   }, []);
 
-  // Keyboard shortcut: switch active provider without entering detail
+  // Keyboard shortcut: 1-5 to quickly switch providers
   const { isTopLayer } = useKeyboardLayer();
   useKeyboard((key) => {
     if (!isTopLayer("dialog") || view !== "list") return;
 
-    // 1-5 to quickly switch providers
     const allProviders = providerRegistry.getAll();
     const num = parseInt(key.name);
     if (num >= 1 && num <= allProviders.length) {
-      const provider = allProviders[num - 1]!;
-      providerRegistry.setActive(provider.id);
-      configManager.setDefaultProvider(provider.id);
-      setModel(provider.config.model); // switch to provider's default model
+      const p = allProviders[num - 1]!;
+      providerRegistry.setActive(p.id);
+      configManager.setDefaultProvider(p.id);
+      setModel(p.config.model);
     }
   });
 
-  // Close on escape from list view
   useKeyboard((key) => {
     if (key.name === "escape" && isTopLayer("dialog") && view === "list") {
       close();
@@ -304,7 +522,8 @@ export const ProvidersDialogContent = () => {
       {/* Provider list */}
       <ProviderListView
         providers={providers}
-        onSelect={handleSelectProvider}
+        onConfigure={handleConfigure}
+        onActivate={handleActivate}
       />
 
       {/* Footer hints */}

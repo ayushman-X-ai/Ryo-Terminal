@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useMemo } from "react";
+import { createContext, useContext, useState, useCallback, useMemo, useEffect } from "react";
 import type { ReactNode } from "react";
 import { 
   Mode,
@@ -37,6 +37,22 @@ export function PromptConfigProvider({ children }: PromptConfigProviderProps) {
   const [model, setModelState] = useState<string>(() => {
     return configManager.getDefaultModel();
   });
+
+  // Auto-detect local Ollama models at startup if no model is configured.
+  // This ensures every user gets a working default without hardcoding a specific model.
+  useEffect(() => {
+    let cancelled = false;
+    const detect = async () => {
+      await configManager.detectLocalModels();
+      if (cancelled) return;
+      const detectedModel = configManager.getDefaultModel();
+      if (detectedModel) {
+        setModelState(detectedModel);
+      }
+    };
+    void detect();
+    return () => { cancelled = true; };
+  }, []);
 
   const setMode = useCallback((nextMode: ModeType) => {
     setModeState(nextMode);
