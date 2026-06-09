@@ -1,4 +1,4 @@
-# @ryo/cli
+# @ryo_cli/cli
 
 **RYO Terminal** — local-first AI coding assistant.
 

@@ -1,8 +1,11 @@
 {
   "name": "@ryo_cli/cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "RYO Terminal — local-first AI coding assistant",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "ryo": "bin/ryo.js"
   },

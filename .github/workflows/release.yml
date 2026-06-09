@@ -4,10 +4,10 @@
 # 1. Builds the binary for 5 platforms in parallel
 # 2. Generates SHA256 checksums (cross-platform)
 # 3. Creates a GitHub Release with all assets
-# 4. Publishes the @ryo/cli npm package from npm/
+# 4. Publishes the @ryo_cli/cli npm package from npm/
 #
 # Environment variables required (GitHub secrets):
-#   NPM_TOKEN  — npm automation token for @ryo/cli publishing
+#   NPM_TOKEN  — npm automation token for @ryo_cli/cli publishing
 #
 # Usage:
 #   git tag v2.1.0
